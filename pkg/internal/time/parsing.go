@@ -103,6 +103,9 @@ func FindResults(entries []MonitoredStopVisit, lineId string, stopIds []utils.St
 				remainingTime = "onStop"
 			} else {
 				upcoming := entry.MonitoredVehicleJourney.MonitoredCall.ExpectedDepartureTime
+				if upcoming.IsZero() {
+					continue
+				}
 				remaining := int(math.Max(0, math.Floor(upcoming.Sub(time.Now()).Minutes())))
 				remainingTime = fmt.Sprintf("%d mn", remaining)
 			}

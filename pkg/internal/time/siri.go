@@ -2,19 +2,31 @@ package time
 
 import "time"
 
+type SiriTime struct {
+	time.Time
+}
+
+func (t *SiriTime) UnmarshalJSON(data []byte) error {
+	if string(data) == `""` || string(data) == "null" {
+		t.Time = time.Time{}
+		return nil
+	}
+	return t.Time.UnmarshalJSON(data)
+}
+
 type Siri struct {
 	ServiceDelivery ServiceDelivery `json:"ServiceDelivery"`
 }
 
 type ServiceDelivery struct {
-	ResponseTimestamp         time.Time                `json:"ResponseTimestamp"`
+	ResponseTimestamp         SiriTime                 `json:"ResponseTimestamp"`
 	ProducerRef               string                   `json:"ProducerRef"`
 	ResponseMessageIdentifier string                   `json:"ResponseMessageIdentifier"`
 	StopMonitoringDelivery    []StopMonitoringDelivery `json:"StopMonitoringDelivery"`
 }
 
 type StopMonitoringDelivery struct {
-	ResponseTimestamp  time.Time            `json:"ResponseTimestamp"`
+	ResponseTimestamp  SiriTime             `json:"ResponseTimestamp"`
 	Version            string               `json:"Version"`
 	Status             string               `json:"Status"`
 	MonitoredStopVisit []MonitoredStopVisit `json:"MonitoredStopVisit"`
@@ -23,7 +35,7 @@ type StopMonitoringDelivery struct {
 }
 
 type MonitoredStopVisit struct {
-	RecordedAtTime          time.Time               `json:"RecordedAtTime"`
+	RecordedAtTime          SiriTime                `json:"RecordedAtTime"`
 	ItemIdentifier          string                  `json:"ItemIdentifier"`
 	MonitoringRef           ValueWrapper            `json:"MonitoringRef"`
 	MonitoredVehicleJourney MonitoredVehicleJourney `json:"MonitoredVehicleJourney"`
@@ -55,13 +67,13 @@ type MonitoredCall struct {
 	DestinationDisplay      []ValueWrapper `json:"DestinationDisplay"`
 	ArrivalStopAssignment   StopAssignment `json:"ArrivalStopAssignment"`
 	DepartureStopAssignment StopAssignment `json:"DepartureStopAssignment"`
-	ExpectedArrivalTime     time.Time      `json:"ExpectedArrivalTime"`
-	ExpectedDepartureTime   time.Time      `json:"ExpectedDepartureTime"`
+	ExpectedArrivalTime     SiriTime       `json:"ExpectedArrivalTime"`
+	ExpectedDepartureTime   SiriTime       `json:"ExpectedDepartureTime"`
 	DepartureStatus         string         `json:"DepartureStatus"`
 	Order                   int            `json:"Order"`
-	AimedArrivalTime        time.Time      `json:"AimedArrivalTime"`
+	AimedArrivalTime        SiriTime       `json:"AimedArrivalTime"`
 	ArrivalPlatformName     ValueWrapper   `json:"ArrivalPlatformName"`
-	AimedDepartureTime      time.Time      `json:"AimedDepartureTime"`
+	AimedDepartureTime      SiriTime       `json:"AimedDepartureTime"`
 	ArrivalStatus           string         `json:"ArrivalStatus"`
 }
 
