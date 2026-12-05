@@ -37,7 +37,7 @@ func TestFindResultsMissingDepartureTime(t *testing.T) {
 	}
 	entry.MonitoredVehicleJourney.MonitoredCall.VehicleAtStop = true
 	got := FindResults([]MonitoredStopVisit{entry}, "C01742", stopIDs, "Sartrouville", "", "")
-	if len(got) != 1 || got[0].Time != "onStop" {
+	if len(got) != 1 || got[0].Time != 0 {
 		t.Fatalf("vehicle at stop returned %v", got)
 	}
 }

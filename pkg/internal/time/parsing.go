@@ -1,21 +1,37 @@
 package time
 
 import (
+	"encoding/json"
 	"fmt"
-	"github.com/jellydator/ttlcache/v3"
 	"idfm/pkg/data"
 	"idfm/pkg/internal/utils"
 	"math"
+	"sort"
 	"strings"
 	"time"
+
+	"github.com/jellydator/ttlcache/v3"
 )
 
 // Result represents a transport timing result
 type Result struct {
 	Dest     string `json:"dest"`
-	Time     string `json:"time"`
+	Time     int    `json:"-"`
 	Status   string `json:"status"`
 	Platform string `json:"platform,omitempty"`
+}
+
+func (r Result) MarshalJSON() ([]byte, error) {
+	timeText := "onStop"
+	if r.Time > 0 {
+		timeText = fmt.Sprintf("%d mn", r.Time)
+	}
+	return json.Marshal(struct {
+		Dest     string `json:"dest"`
+		Time     string `json:"time"`
+		Status   string `json:"status"`
+		Platform string `json:"platform,omitempty"`
+	}{r.Dest, timeText, r.Status, r.Platform})
 }
 
 // FindResults processes entries and requests to find matching results
@@ -98,16 +114,13 @@ func FindResults(entries []MonitoredStopVisit, lineId string, stopIds []utils.St
 			}
 
 			// Calculate remaining time
-			var remainingTime string
-			if entry.MonitoredVehicleJourney.MonitoredCall.VehicleAtStop {
-				remainingTime = "onStop"
-			} else {
+			remainingTime := 0
+			if !entry.MonitoredVehicleJourney.MonitoredCall.VehicleAtStop {
 				upcoming := entry.MonitoredVehicleJourney.MonitoredCall.ExpectedDepartureTime
 				if upcoming.IsZero() {
 					continue
 				}
-				remaining := int(math.Max(0, math.Floor(upcoming.Sub(time.Now()).Minutes())))
-				remainingTime = fmt.Sprintf("%d mn", remaining)
+				remainingTime = int(math.Max(0, math.Floor(upcoming.Sub(time.Now()).Minutes())))
 			}
 
 			// Store result
@@ -131,5 +144,8 @@ func FindResults(entries []MonitoredStopVisit, lineId string, stopIds []utils.St
 		}
 	}
 
+	sort.SliceStable(results, func(i, j int) bool {
+		return results[i].Time < results[j].Time
+	})
 	return results
 }
