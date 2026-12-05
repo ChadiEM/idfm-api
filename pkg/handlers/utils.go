@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/gin-gonic/gin"
 	"idfm/pkg/internal/utils"
+	"log"
 	"net/http"
 	"slices"
 )
@@ -22,6 +23,7 @@ func handleGinError(c *gin.Context, err error) {
 		c.JSON(http.StatusBadRequest, gin.H{"request error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	log.Printf("upstream request failed: %v", err)
+	c.JSON(http.StatusBadGateway, gin.H{"error": "upstream service unavailable"})
 	return
 }
