@@ -51,4 +51,4 @@ To start, `IDFM_API_KEY=<your-api-key> ./idfm`
 
 ### Bus B, Sartrouville, direction A (Rueil-Malmaison), Operator Keolis
 
-`curl http://localhost:8080/api/idfm/timings/bus/B/Gare%20de%20Sartrouville?direction=A&operator=Keolis%20Argenteuil%20Boucles%20de%20Seine`
+`curl "http://localhost:8080/api/idfm/timings/bus/B/Gare%20de%20Sartrouville?direction=A&operator=Keolis%20Argenteuil%20Boucles%20de%20Seine"`
