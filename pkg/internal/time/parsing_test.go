@@ -43,3 +43,38 @@ func TestFindResultsSortedAndFormatted(t *testing.T) {
 		t.Fatalf("JSON = %s, want %s", got, want)
 	}
 }
+
+func TestFindResultsMultipleStopsAcrossObservations(t *testing.T) {
+	makeEntry := func(id, direction, platform string) MonitoredStopVisit {
+		entry := MonitoredStopVisit{}
+		entry.MonitoringRef.Value = "STIF:StopPoint:Q:" + id + ":"
+		entry.MonitoredVehicleJourney.LineRef.Value = "STIF:Line::123:"
+		entry.MonitoredVehicleJourney.DirectionRef.Value = "direction:" + direction
+		entry.MonitoredVehicleJourney.DestinationName = []ValueWrapper{{Value: id}}
+		entry.MonitoredVehicleJourney.MonitoredCall.VehicleAtStop = true
+		entry.MonitoredVehicleJourney.MonitoredCall.ArrivalPlatformName.Value = platform
+		return entry
+	}
+	stops := []utils.StopId{{Id: "1"}, {Id: "2"}}
+	for _, tc := range []struct {
+		name    string
+		entries []MonitoredStopVisit
+		want    []string
+	}{
+		{"partial", []MonitoredStopVisit{makeEntry("1", "A", "1")}, []string{"1"}},
+		{"both", []MonitoredStopVisit{makeEntry("1", "A", "1"), makeEntry("2", "A", "1"), makeEntry("3", "A", "1"), makeEntry("2", "R", "1"), makeEntry("2", "A", "2")}, []string{"1", "2"}},
+		{"other stop later", []MonitoredStopVisit{makeEntry("2", "A", "1")}, []string{"2"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			results := FindResults(tc.entries, "123", stops, "partial", "A", "1")
+			if len(results) != len(tc.want) {
+				t.Fatalf("got %d results, want %d", len(results), len(tc.want))
+			}
+			for i, want := range tc.want {
+				if results[i].Dest != want {
+					t.Errorf("result %d destination = %q, want %q", i, results[i].Dest, want)
+				}
+			}
+		})
+	}
+}

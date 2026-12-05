@@ -3,14 +3,11 @@ package time
 import (
 	"encoding/json"
 	"fmt"
-	"idfm/pkg/data"
 	"idfm/pkg/internal/utils"
 	"math"
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/jellydator/ttlcache/v3"
 )
 
 // Result represents a transport timing result
@@ -130,17 +127,6 @@ func FindResults(entries []MonitoredStopVisit, lineId string, stopIds []utils.St
 				Status:   entry.MonitoredVehicleJourney.MonitoredCall.DepartureStatus,
 				Platform: entry.MonitoredVehicleJourney.MonitoredCall.ArrivalPlatformName.Value,
 			})
-
-			// Update cache
-			if destination != "" || platform != "" {
-				stopCacheKey := data.StopCacheKey{
-					LineId:    lineId,
-					StopName:  stopName,
-					Direction: destination,
-					Platform:  platform,
-				}
-				data.StopIdForDirectionCache.Set(stopCacheKey, requestedStopId, ttlcache.DefaultTTL)
-			}
 		}
 	}
 

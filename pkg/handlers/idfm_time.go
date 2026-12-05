@@ -5,7 +5,6 @@ import (
 	"idfm/pkg/internal/line"
 	"idfm/pkg/internal/stop"
 	"idfm/pkg/internal/time"
-	"idfm/pkg/internal/utils"
 	"net/http"
 )
 
@@ -29,16 +28,10 @@ func IDFMTimeHandler() gin.HandlerFunc {
 			return
 		}
 
-		var stopIDs []utils.StopId
-		stopID, exists := stop.GetCachedStopIDsForDirection(lineID, stopName, dir, platform)
-		if exists {
-			stopIDs = []utils.StopId{stopID}
-		} else {
-			stopIDs, err = stop.GetStopIDs(lineID, stopName)
-			if err != nil {
-				handleGinError(c, err)
-				return
-			}
+		stopIDs, err := stop.GetStopIDs(lineID, stopName)
+		if err != nil {
+			handleGinError(c, err)
+			return
 		}
 
 		allTimings, err := time.GetAllTimings(stopIDs)

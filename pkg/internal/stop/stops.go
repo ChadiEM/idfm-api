@@ -3,7 +3,6 @@ package stop
 import (
 	"encoding/json"
 	"fmt"
-	"idfm/pkg/data"
 	"idfm/pkg/internal/utils"
 	"io"
 	"net/http"
@@ -27,23 +26,6 @@ type stopNamesAPIResponse struct {
 	Results    []struct {
 		StopName string `json:"stop_name"`
 	} `json:"results"`
-}
-
-// GetCachedStopIDsForDirection retrieves stop IDs for the given stop and direction from the cache
-func GetCachedStopIDsForDirection(lineId string, stopName string, direction string, platform string) (utils.StopId, bool) {
-	stopCacheKey := data.StopCacheKey{
-		LineId:    lineId,
-		StopName:  stopName,
-		Direction: direction,
-		Platform:  platform,
-	}
-
-	cacheItem := data.StopIdForDirectionCache.Get(stopCacheKey)
-	if cacheItem != nil && !cacheItem.IsExpired() {
-		return cacheItem.Value(), true
-	}
-
-	return utils.StopId{}, false
 }
 
 // GetStopIDs retrieves stop IDs for the given stop from IDFM API

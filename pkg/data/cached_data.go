@@ -4,7 +4,6 @@ import (
 	"github.com/jellydator/ttlcache/v3"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
-	"idfm/pkg/internal/utils"
 	"time"
 )
 
@@ -14,21 +13,10 @@ type LineCacheKey struct {
 	Operator string
 }
 
-type StopCacheKey struct {
-	LineId    string
-	StopName  string
-	Direction string
-	Platform  string
-}
-
 var (
 	TypeAndNumberToLineNameCache = ttlcache.New[LineCacheKey, string](
 		ttlcache.WithTTL[LineCacheKey, string](12*time.Hour),
 		ttlcache.WithCapacity[LineCacheKey, string](100),
-	)
-	StopIdForDirectionCache = ttlcache.New[StopCacheKey, utils.StopId](
-		ttlcache.WithTTL[StopCacheKey, utils.StopId](12*time.Hour),
-		ttlcache.WithCapacity[StopCacheKey, utils.StopId](1000),
 	)
 )
 
@@ -99,21 +87,15 @@ func registerCacheEvictionsMetric[K comparable, V any](cacheType string, cache *
 
 func InitCache() {
 	go TypeAndNumberToLineNameCache.Start()
-	go StopIdForDirectionCache.Start()
 
 	// Prometheus metrics
-	registerCacheSizeMetric("stops", StopIdForDirectionCache)
 	registerCacheSizeMetric("lines", TypeAndNumberToLineNameCache)
 
-	registerCacheHitMetric("stops", StopIdForDirectionCache)
 	registerCacheHitMetric("lines", TypeAndNumberToLineNameCache)
 
-	registerCacheMissMetric("stops", StopIdForDirectionCache)
 	registerCacheMissMetric("lines", TypeAndNumberToLineNameCache)
 
-	registerCacheInsertionsMetric("stops", StopIdForDirectionCache)
 	registerCacheInsertionsMetric("lines", TypeAndNumberToLineNameCache)
 
-	registerCacheEvictionsMetric("stops", StopIdForDirectionCache)
 	registerCacheEvictionsMetric("lines", TypeAndNumberToLineNameCache)
 }
