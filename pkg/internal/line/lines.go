@@ -1,13 +1,12 @@
 package line
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/jellydator/ttlcache/v3"
 	"idfm/pkg/data"
 	"idfm/pkg/internal/utils"
-	"io"
-	"net/http"
 	"net/url"
 )
 
@@ -30,7 +29,15 @@ type allLinesAPIResponse struct {
 }
 
 // GetLineDetailsOrCache retrieves line details from the cache/API
-func GetLineDetailsOrCache(lineType string, lineId string, operator string) (string, error) {
+func GetLineDetailsOrCache(ctx context.Context, lineType string, lineId string, operator string) (string, error) {
+	for _, field := range []struct {
+		name, value string
+		optional    bool
+	}{{"transport type", lineType, false}, {"line", lineId, false}, {"operator", operator, true}} {
+		if err := utils.ValidateQueryValue(field.name, field.value, field.optional); err != nil {
+			return "", err
+		}
+	}
 	lineCacheKey := data.LineCacheKey{LineType: lineType, LineId: lineId, Operator: operator}
 	cacheItem := data.TypeAndNumberToLineNameCache.Get(lineCacheKey)
 	if cacheItem != nil && !cacheItem.IsExpired() {
@@ -43,24 +50,16 @@ func GetLineDetailsOrCache(lineType string, lineId string, operator string) (str
 	params.Add("where",
 		fmt.Sprintf("transportmode=\"%s\" AND name_line=\"%s\" AND %s", lineType, lineId, operatorQuery(operator)))
 
-	resp, err := http.Get(lineRecordsEndpoint + "?" + params.Encode())
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
-	}
-
 	var apiResp linesAPIResponse
-	if err := json.Unmarshal(body, &apiResp); err != nil {
+	if err := utils.GetJSON(ctx, lineRecordsEndpoint+"?"+params.Encode(), nil, &apiResp); err != nil {
 		return "", err
+	}
+	if apiResp.TotalCount < 0 || (apiResp.TotalCount == 0 && len(apiResp.Results) != 0) {
+		return "", fmt.Errorf("invalid line lookup response")
 	}
 
 	if apiResp.TotalCount == 0 {
-		allLines, err := getAllLines(lineType, operator)
+		allLines, err := getAllLines(ctx, lineType, operator)
 		if err != nil {
 			return "", err
 		}
@@ -77,7 +76,13 @@ func GetLineDetailsOrCache(lineType string, lineId string, operator string) (str
 		}
 		return "", &utils.RequestError{Message: fmt.Sprintf("%s \"%s\" not found. Available lines: %s", lineType, lineId, marshal)}
 	} else if apiResp.TotalCount == 1 {
+		if len(apiResp.Results) != 1 || apiResp.Results[0].IDLine == "" {
+			return "", fmt.Errorf("invalid line lookup response")
+		}
 		resLineId := apiResp.Results[0].IDLine
+		if err := utils.ValidateQueryValue("line ID", resLineId, false); err != nil {
+			return "", fmt.Errorf("invalid upstream line ID")
+		}
 		data.TypeAndNumberToLineNameCache.Set(lineCacheKey, resLineId, ttlcache.DefaultTTL)
 		return resLineId, nil
 	}
@@ -86,7 +91,7 @@ func GetLineDetailsOrCache(lineType string, lineId string, operator string) (str
 }
 
 // getAllLines retrieves all lines for that type
-func getAllLines(lineType string, operator string) (allLinesAPIResponse, error) {
+func getAllLines(ctx context.Context, lineType string, operator string) (allLinesAPIResponse, error) {
 	// Prepare query parameters
 	params := url.Values{}
 	params.Add("select", "name_line")
@@ -94,19 +99,8 @@ func getAllLines(lineType string, operator string) (allLinesAPIResponse, error) 
 		fmt.Sprintf("transportmode=\"%s\" AND %s", lineType, operatorQuery(operator)))
 	params.Add("limit", "100")
 
-	resp, err := http.Get(lineRecordsEndpoint + "?" + params.Encode())
-	if err != nil {
-		return allLinesAPIResponse{}, err
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return allLinesAPIResponse{}, err
-	}
-
 	var apiResp allLinesAPIResponse
-	if err := json.Unmarshal(body, &apiResp); err != nil {
+	if err := utils.GetJSON(ctx, lineRecordsEndpoint+"?"+params.Encode(), nil, &apiResp); err != nil {
 		return apiResp, err
 	}
 

@@ -1,10 +1,12 @@
 package handlers
 
 import (
+	"context"
 	"github.com/gin-gonic/gin"
 	"idfm/pkg/internal/line"
 	"idfm/pkg/internal/stop"
 	"idfm/pkg/internal/time"
+	"idfm/pkg/internal/utils"
 	"net/http"
 )
 
@@ -22,19 +24,30 @@ func IDFMTimeHandler() gin.HandlerFunc {
 		dir := c.Query("direction")
 		platform := c.Query("platform")
 
-		lineID, err := line.GetLineDetailsOrCache(transportType, transportId, operator)
+		for _, field := range []struct {
+			name, value string
+			optional    bool
+		}{{"stop", stopName, false}, {"direction", dir, true}, {"platform", platform, true}} {
+			if err := utils.ValidateQueryValue(field.name, field.value, field.optional); err != nil {
+				handleGinError(c, err)
+				return
+			}
+		}
+		ctx, cancel := context.WithTimeout(c.Request.Context(), utils.RequestTimeout)
+		defer cancel()
+		lineID, err := line.GetLineDetailsOrCache(ctx, transportType, transportId, operator)
 		if err != nil {
 			handleGinError(c, err)
 			return
 		}
 
-		stopIDs, err := stop.GetStopIDs(lineID, stopName)
+		stopIDs, err := stop.GetStopIDs(ctx, lineID, stopName)
 		if err != nil {
 			handleGinError(c, err)
 			return
 		}
 
-		allTimings, err := time.GetAllTimings(stopIDs)
+		allTimings, err := time.GetAllTimings(ctx, stopIDs)
 		if err != nil {
 			handleGinError(c, err)
 			return

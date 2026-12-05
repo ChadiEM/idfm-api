@@ -120,6 +120,9 @@ func FindResults(entries []MonitoredStopVisit, lineId string, stopIds []utils.St
 				remainingTime = int(math.Max(0, math.Floor(upcoming.Sub(time.Now()).Minutes())))
 			}
 
+			if len(entry.MonitoredVehicleJourney.DestinationName) == 0 {
+				continue
+			}
 			// Store result
 			results = append(results, Result{
 				Dest:     entry.MonitoredVehicleJourney.DestinationName[0].Value,

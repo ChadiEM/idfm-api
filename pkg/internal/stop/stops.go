@@ -1,12 +1,12 @@
 package stop
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"idfm/pkg/internal/utils"
-	"io"
-	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -29,18 +29,27 @@ type stopNamesAPIResponse struct {
 }
 
 // GetStopIDs retrieves stop IDs for the given stop from IDFM API
-func GetStopIDs(lineId string, stopName string) ([]utils.StopId, error) {
-	stopIdsResponse, err := requestStopIds(lineId, stopName)
+func GetStopIDs(ctx context.Context, lineId string, stopName string) ([]utils.StopId, error) {
+	if err := utils.ValidateQueryValue("line ID", lineId, false); err != nil {
+		return nil, err
+	}
+	if err := utils.ValidateQueryValue("stop", stopName, false); err != nil {
+		return nil, err
+	}
+	stopIdsResponse, err := requestStopIds(ctx, lineId, stopName)
 	if err != nil {
 		return nil, err
 	}
 
 	if stopIdsResponse.TotalCount > 0 {
-		stopIDs := make([]utils.StopId, stopIdsResponse.TotalCount)
+		stopIDs := make([]utils.StopId, len(stopIdsResponse.Results))
 
 		for index, result := range stopIdsResponse.Results {
 			stopId := result.StopID
 			numericPart := utils.OnlyNumberRegex.FindString(stopId)
+			if numericPart == "" {
+				return nil, fmt.Errorf("invalid upstream stop ID")
+			}
 
 			if strings.Contains(stopId, "monomodalStopPlace") {
 				// monomodal means that we should query the area instead of the stop...
@@ -59,7 +68,7 @@ func GetStopIDs(lineId string, stopName string) ([]utils.StopId, error) {
 		return stopIDs, nil
 	} else {
 		// Help the user by providing stop names
-		allStopNamesResponse, err := requestAllStopNames(lineId)
+		allStopNamesResponse, err := requestAllStopNames(ctx, lineId)
 		if err != nil {
 			return nil, err
 		}
@@ -78,50 +87,57 @@ func GetStopIDs(lineId string, stopName string) ([]utils.StopId, error) {
 	}
 }
 
-func requestStopIds(lineId string, stopName string) (stopIdsAPIResponse, error) {
+func requestStopIds(ctx context.Context, lineId string, stopName string) (stopIdsAPIResponse, error) {
 	// Prepare query parameters
 	params := url.Values{}
 	params.Add("select", "stop_id")
 	params.Add("where", fmt.Sprintf("id=\"IDFM:%s\" AND stop_name=\"%s\"", lineId, stopName))
 
-	resp, err := http.Get(stopRecordsEndpoint + "?" + params.Encode())
-	if err != nil {
-		return stopIdsAPIResponse{}, err
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return stopIdsAPIResponse{}, err
-	}
-
 	var apiResp stopIdsAPIResponse
-	if err := json.Unmarshal(body, &apiResp); err != nil {
-		return stopIdsAPIResponse{}, err
+	for offset := 0; ; offset += 100 {
+		params.Set("limit", "100")
+		params.Set("offset", strconv.Itoa(offset))
+		var page stopIdsAPIResponse
+		if err := utils.GetJSON(ctx, stopRecordsEndpoint+"?"+params.Encode(), nil, &page); err != nil {
+			return apiResp, err
+		}
+		if page.TotalCount < 0 || page.TotalCount > 1000 || (offset > 0 && page.TotalCount != apiResp.TotalCount) || len(page.Results) > 100 || offset+len(page.Results) > page.TotalCount {
+			return apiResp, fmt.Errorf("invalid or excessive stop results")
+		}
+		apiResp.TotalCount = page.TotalCount
+		apiResp.Results = append(apiResp.Results, page.Results...)
+		if len(apiResp.Results) == page.TotalCount {
+			return apiResp, nil
+		}
+		if len(page.Results) != 100 {
+			return apiResp, fmt.Errorf("incomplete stop results")
+		}
 	}
-	return apiResp, nil
 }
 
-func requestAllStopNames(lineId string) (stopNamesAPIResponse, error) {
+func requestAllStopNames(ctx context.Context, lineId string) (stopNamesAPIResponse, error) {
 	// Prepare query parameters
 	params := url.Values{}
 	params.Add("select", "stop_name")
 	params.Add("where", fmt.Sprintf("id=\"IDFM:%s\"", lineId))
 	params.Add("limit", "100")
-	resp, err := http.Get(stopRecordsEndpoint + "?" + params.Encode())
-	if err != nil {
-		return stopNamesAPIResponse{}, err
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return stopNamesAPIResponse{}, err
-	}
-
 	var apiResp stopNamesAPIResponse
-	if err := json.Unmarshal(body, &apiResp); err != nil {
-		return apiResp, err
+	for offset := 0; ; offset += 100 {
+		params.Set("offset", strconv.Itoa(offset))
+		var page stopNamesAPIResponse
+		if err := utils.GetJSON(ctx, stopRecordsEndpoint+"?"+params.Encode(), nil, &page); err != nil {
+			return apiResp, err
+		}
+		if page.TotalCount < 0 || page.TotalCount > 1000 || (offset > 0 && page.TotalCount != apiResp.TotalCount) || len(page.Results) > 100 || offset+len(page.Results) > page.TotalCount {
+			return apiResp, fmt.Errorf("invalid or excessive stop names")
+		}
+		apiResp.TotalCount = page.TotalCount
+		apiResp.Results = append(apiResp.Results, page.Results...)
+		if len(apiResp.Results) == page.TotalCount {
+			return apiResp, nil
+		}
+		if len(page.Results) != 100 {
+			return apiResp, fmt.Errorf("incomplete stop names")
+		}
 	}
-	return apiResp, nil
 }

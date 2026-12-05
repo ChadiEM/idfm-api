@@ -1,13 +1,12 @@
 package time
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
 	"idfm/pkg/env"
 	"idfm/pkg/internal/utils"
 	"net/http"
 	"net/url"
-	"time"
 )
 
 const (
@@ -20,11 +19,14 @@ type StopMonitoringAPIResponse struct {
 }
 
 // GetAllTimings retrieves all timings for the given stop IDs with typed data
-func GetAllTimings(stopIDs []utils.StopId) ([]MonitoredStopVisit, error) {
+func GetAllTimings(ctx context.Context, stopIDs []utils.StopId) ([]MonitoredStopVisit, error) {
+	if len(stopIDs) > 1000 {
+		return nil, fmt.Errorf("too many stop IDs")
+	}
 	var allTimings []MonitoredStopVisit
 
 	for _, stopID := range stopIDs {
-		if data, err := requestInfo(stopID); err == nil {
+		if data, err := requestInfo(ctx, stopID); err == nil {
 			allTimings = append(allTimings, data...)
 		} else {
 			return nil, err
@@ -35,7 +37,7 @@ func GetAllTimings(stopIDs []utils.StopId) ([]MonitoredStopVisit, error) {
 }
 
 // requestInfo fetches information for a specific stop ID
-func requestInfo(stopID utils.StopId) ([]MonitoredStopVisit, error) {
+func requestInfo(ctx context.Context, stopID utils.StopId) ([]MonitoredStopVisit, error) {
 	params := url.Values{}
 	if stopID.Type == utils.Area {
 		params.Add("MonitoringRef", fmt.Sprintf("STIF:StopArea:SP:%s:", stopID.Id))
@@ -45,33 +47,9 @@ func requestInfo(stopID utils.StopId) ([]MonitoredStopVisit, error) {
 		return nil, fmt.Errorf("invalid stop ID type: %s", stopID.Type)
 	}
 
-	client := &http.Client{
-		Timeout: 5 * time.Second,
-		Transport: &http.Transport{
-			TLSHandshakeTimeout: 5 * time.Second,
-		},
-	}
-
-	req, err := http.NewRequest("GET", stopMonitoringEndpoint+"?"+params.Encode(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Set("accept", "application/json")
-	req.Header.Set("apiKey", env.IDFM_API_KEY)
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("unexpected status code: %d", resp.StatusCode)
-	}
-
 	var result StopMonitoringAPIResponse
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	headers := http.Header{"Accept": {"application/json"}, "Apikey": {env.IDFM_API_KEY}}
+	if err := utils.GetJSON(ctx, stopMonitoringEndpoint+"?"+params.Encode(), headers, &result); err != nil {
 		return nil, err
 	}
 

@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"context"
 	"github.com/gin-gonic/gin"
 	"idfm/pkg/internal/line"
+	"idfm/pkg/internal/utils"
 	"net/http"
 )
 
@@ -17,7 +19,9 @@ func IDFMLineHandler() gin.HandlerFunc {
 
 		operator := c.Query("operator")
 
-		lineID, err := line.GetLineDetailsOrCache(transportType, transportId, operator)
+		ctx, cancel := context.WithTimeout(c.Request.Context(), utils.RequestTimeout)
+		defer cancel()
+		lineID, err := line.GetLineDetailsOrCache(ctx, transportType, transportId, operator)
 		if err != nil {
 			handleGinError(c, err)
 			return
