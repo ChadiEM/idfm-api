@@ -15,10 +15,15 @@ const (
 	lineRecordsEndpoint = "https://data.iledefrance-mobilites.fr/api/explore/v2.1/catalog/datasets/referentiel-des-lignes/records"
 )
 
+const (
+	availableLinesLimit = 100
+)
+
 type linesAPIResponse struct {
 	TotalCount int `json:"total_count"`
 	Results    []struct {
-		IDLine string `json:"id_line"`
+		IDLine       string `json:"id_line"`
+		OperatorName string `json:"operatorname"`
 	} `json:"results"`
 }
 
@@ -39,9 +44,9 @@ func GetLineDetailsOrCache(lineType string, lineId string, operator string) (str
 
 	// Prepare query parameters
 	params := url.Values{}
-	params.Add("select", "id_line")
+	params.Add("select", "id_line,operatorname")
 	params.Add("where",
-		fmt.Sprintf("transportmode=\"%s\" AND name_line=\"%s\" AND %s", lineType, lineId, operatorQuery(operator)))
+		fmt.Sprintf("transportmode=\"%s\" AND name_line=\"%s\"%s", lineType, lineId, operatorQuery(operator)))
 
 	resp, err := http.Get(lineRecordsEndpoint + "?" + params.Encode())
 	if err != nil {
@@ -65,6 +70,11 @@ func GetLineDetailsOrCache(lineType string, lineId string, operator string) (str
 			return "", err
 		}
 
+		// Listing every line is only useful when the list is complete (e.g. not for buses without an operator)
+		if allLines.TotalCount > availableLinesLimit {
+			return "", &utils.RequestError{Message: fmt.Sprintf("%s \"%s\" not found", lineType, lineId)}
+		}
+
 		lineIds := make([]string, len(allLines.Results))
 
 		for index, result := range allLines.Results {
@@ -82,6 +92,18 @@ func GetLineDetailsOrCache(lineType string, lineId string, operator string) (str
 		return resLineId, nil
 	}
 
+	if operator == "" {
+		operators := make([]string, 0, len(apiResp.Results))
+		for _, result := range apiResp.Results {
+			operators = append(operators, result.OperatorName)
+		}
+		marshal, err := json.Marshal(operators)
+		if err != nil {
+			return "", err
+		}
+		return "", &utils.RequestError{Message: fmt.Sprintf("%s \"%s\" is run by several operators, please specify one with the operator parameter: %s", lineType, lineId, marshal)}
+	}
+
 	return "", &utils.RequestError{Message: fmt.Sprintf("Invalid transport %s %s", lineType, lineId)}
 }
 
@@ -91,8 +113,8 @@ func getAllLines(lineType string, operator string) (allLinesAPIResponse, error) 
 	params := url.Values{}
 	params.Add("select", "name_line")
 	params.Add("where",
-		fmt.Sprintf("transportmode=\"%s\" AND %s", lineType, operatorQuery(operator)))
-	params.Add("limit", "100")
+		fmt.Sprintf("transportmode=\"%s\"%s", lineType, operatorQuery(operator)))
+	params.Add("limit", fmt.Sprint(availableLinesLimit))
 
 	resp, err := http.Get(lineRecordsEndpoint + "?" + params.Encode())
 	if err != nil {
@@ -113,12 +135,10 @@ func getAllLines(lineType string, operator string) (allLinesAPIResponse, error) 
 	return apiResp, nil
 }
 
+// operatorQuery returns the where clause restricting the lines to an operator, or nothing when no operator is given
 func operatorQuery(operator string) string {
-	var operatorQuery string
-	if operator != "" {
-		operatorQuery = fmt.Sprintf("operatorname=\"%s\"", operator)
-	} else {
-		operatorQuery = "(operatorname=\"RATP\" OR operatorname=\"SNCF\")"
+	if operator == "" {
+		return ""
 	}
-	return operatorQuery
+	return fmt.Sprintf(" AND operatorname=\"%s\"", operator)
 }
