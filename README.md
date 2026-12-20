@@ -16,7 +16,9 @@ To start, `IDFM_API_KEY=<your-api-key> ./idfm`
 
 ## Request
 
-`curl http://localhost:8080/api/idfm/timings/bus/42/Versailles%20-%20Chardon%20Lagache?direction=R&operator=RATP%20Cap%20D%C3%A9fense%20Seine%20Ouest`
+`curl http://localhost:8080/api/idfm/timings/bus/42/Versailles%20-%20Chardon%20Lagache?direction=R`
+
+The `operator` parameter is optional. It is only needed when several operators run a line with the same number; the API then answers with the list of operators to choose from.
 
 ## Sample response
 
