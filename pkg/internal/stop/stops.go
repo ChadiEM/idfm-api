@@ -4,10 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"idfm/pkg/data"
 	"idfm/pkg/internal/utils"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/jellydator/ttlcache/v3"
 )
 
 const (
@@ -35,6 +39,13 @@ func GetStopIDs(ctx context.Context, lineId string, stopName string) ([]utils.St
 	}
 	if err := utils.ValidateQueryValue("stop", stopName, false); err != nil {
 		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	key := data.StopCacheKey{LineID: lineId, StopName: stopName}
+	if item := data.StopIDsCache.Get(key); item != nil && !item.IsExpired() {
+		return slices.Clone(item.Value()), nil
 	}
 	stopIdsResponse, err := requestStopIds(ctx, lineId, stopName)
 	if err != nil {
@@ -65,6 +76,7 @@ func GetStopIDs(ctx context.Context, lineId string, stopName string) ([]utils.St
 			}
 		}
 
+		data.StopIDsCache.Set(key, slices.Clone(stopIDs), ttlcache.DefaultTTL)
 		return stopIDs, nil
 	} else {
 		// Help the user by providing stop names
