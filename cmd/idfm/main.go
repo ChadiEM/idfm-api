@@ -48,6 +48,11 @@ func main() {
 		idfm.GET("/timings/:type/:id/:stop", handlers.IDFMTimeHandler())
 	}
 
+	idfmV1 := r.Group("/api/v1/idfm")
+	{
+		idfmV1.GET("/disruptions/:type/:id", handlers.IDFMDisruptionsHandler())
+	}
+
 	data.InitCache()
 
 	r.Run()

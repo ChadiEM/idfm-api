@@ -16,7 +16,7 @@ To start, `IDFM_API_KEY=<your-api-key> ./idfm`
 
 ## Request
 
-`curl http://localhost:8080/api/idfm/timings/bus/42/Versailles%20-%20Chardon%20Lagache?direction=R`
+`curl http://localhost:8080/api/idfm/timings/bus/42/Versailles%20-%20Chardon%20Lagache?direction=R&operator=RATP%20Cap%20D%C3%A9fense%20Seine%20Ouest`
 
 ## Sample response
 
@@ -35,6 +35,24 @@ To start, `IDFM_API_KEY=<your-api-key> ./idfm`
 ]
 ```
 
+## Disruptions
+
+`curl http://localhost:8080/api/v1/idfm/disruptions/rail/A`
+
+Returns the active disruptions of the whole line, with their `title` and `message` (plain text). `operator` can be passed as for timings.
+
+```json
+{
+  "disrupted": true,
+  "disruptions": [
+    {
+      "title": "RER A : Nanterre-Préfecture <-> Cergy le Haut trafic perturbé",
+      "message": "Le trafic est perturbé entre Nanterre Préfecture et Cergy le Haut dans les 2 sens.\n\nMotif : panne d'un train."
+    }
+  ]
+}
+```
+
 ## Other examples
 
 ### RER A, Auber, all directions
@@ -49,6 +67,6 @@ To start, `IDFM_API_KEY=<your-api-key> ./idfm`
 
 `curl "http://localhost:8080/api/idfm/timings/metro/9/Exelmans?direction=A"`
 
-### Bus B, Sartrouville, direction A (Rueil-Malmaison), Operator Keolis
+### Bus 6417, Sartrouville, direction A (Rueil-Malmaison), Operator Keolis
 
-`curl http://localhost:8080/api/idfm/timings/bus/B/Gare%20de%20Sartrouville?direction=A&operator=Keolis%20Argenteuil%20Boucles%20de%20Seine`
+`curl http://localhost:8080/api/idfm/timings/bus/6417/Gare%20de%20Sartrouville?direction=A&operator=Keolis%20Argenteuil%20Boucles%20de%20Seine`
